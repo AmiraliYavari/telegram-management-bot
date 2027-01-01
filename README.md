@@ -164,16 +164,6 @@ Role creation, assignment, revocation, permission changes, and audit inspection 
 | `/daily` | Claim the daily reward (100 coins, UTC day boundary). | `/daily` |
 | `/pay <amount>` | Transfer coins to the replied-to member. | Reply + `/pay 25` |
 
-Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts, and are recorded in an append-only SQLite ledger. This is a virtual, non-monetary game balance.
-
-### Virtual Economy (v2 development branch)
-
-| Command | Description | Usage |
-|---|---|---|
-| `/wallet` | Show your balance in this group. | `/wallet` |
-| `/daily` | Claim the daily reward (100 coins, UTC day boundary). | `/daily` |
-| `/pay <amount>` | Transfer coins to the replied-to member. | Reply + `/pay 25` |
-
 Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts, and are recorded in an append-only SQLite ledger. These are virtual game points, not money.
 
 ### Engagement, Mini-Games and Shop (v2)
@@ -202,6 +192,37 @@ Game rounds are stored in process memory and expire; an application restart clea
 Members earn experience points through regular participation. An XP cooldown prevents excessive point accumulation from consecutive messages.
 
 The leveling system automatically calculates progression and sends notifications when members reach a new level.
+
+### Deployment and Operations (v2)
+
+Install dependencies and copy `.env.example` to `.env`. Set `BOT_TOKEN`. For the dashboard, set `DASHBOARD_API_TOKEN` to a random secret with at least 32 characters. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Start the bot and dashboard together with Docker Compose:
+
+```bash
+docker compose up -d --build
+```
+
+The dashboard is bound to localhost port 8000 by default. Put it behind an HTTPS reverse proxy before remote access. Its API is read-only and requires an Authorization Bearer token.
+
+Alembic manages SQLAlchemy service tables:
+
+```bash
+alembic upgrade head
+alembic current
+```
+
+Inspect a legacy SQLite migration first (no writes):
+
+```bash
+python -m scripts.migrate_legacy --source data/bot.db --target "$DATABASE_URL"
+```
+
+Only after reviewing the dry run, backing up the source and preparing an empty target, perform the copy with `--apply --yes`. The migration utility does not switch the legacy Telegram handlers to PostgreSQL; those handlers continue to use `DB_PATH` until a separately validated backend cutover is implemented.
 
 ## Configuration
 
