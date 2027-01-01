@@ -7,7 +7,7 @@ from html import escape
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from utils.database import add_xp, get_user_xp, get_user_rank, get_message_leaderboard
+from utils.database import (\n    add_xp, get_user_xp, get_user_rank, get_message_leaderboard,\n    get_wallet_balance, claim_daily_reward, transfer_coins,\n)
 from utils.i18n import t
 from config import XP_PER_MESSAGE, XP_COOLDOWN_SEC
 
@@ -74,3 +74,54 @@ async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
     )
     await update.message.reply_text(text, parse_mode="HTML")
+
+
+
+DAILY_REWARD = 100
+
+
+async def cmd_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chat_id, user = update.effective_chat.id, update.effective_user
+    balance = get_wallet_balance(chat_id, user.id)
+    await update.effective_message.reply_text(
+        f"👛 موجودی کیف پول شما: <b>{balance:,} سکه</b>",
+        parse_mode="HTML",
+    )
+
+
+async def cmd_daily(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chat_id, user = update.effective_chat.id, update.effective_user
+    if claim_daily_reward(chat_id, user.id, DAILY_REWARD):
+        balance = get_wallet_balance(chat_id, user.id)
+        await update.effective_message.reply_text(
+            f"🎁 پاداش روزانه {DAILY_REWARD} سکه دریافت کردی. موجودی: {balance:,}",
+        )
+    else:
+        await update.effective_message.reply_text("⏳ پاداش روزانه را قبلاً دریافت کرده‌ای.")
+
+
+async def cmd_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.effective_message.reply_to_message:
+        return await update.effective_message.reply_text(
+            "برای انتقال سکه، روی پیام گیرنده ریپلای کن و بنویس: /pay <amount>"
+        )
+    if not context.args:
+        return await update.effective_message.reply_text("استفاده: /pay <amount>")
+    try:
+        amount = int(context.args[0])
+    except ValueError:
+        return await update.effective_message.reply_text("مقدار باید عدد صحیح باشد.")
+    sender = update.effective_user
+    recipient = update.effective_message.reply_to_message.from_user
+    if not recipient or recipient.is_bot:
+        return await update.effective_message.reply_text("گیرنده معتبر نیست.")
+    try:
+        success = transfer_coins(update.effective_chat.id, sender.id, recipient.id, amount)
+    except ValueError:
+        return await update.effective_message.reply_text("مقدار باید مثبت باشد و نمی‌توانی به خودت انتقال بدهی.")
+    if not success:
+        return await update.effective_message.reply_text("موجودی کافی نیست.")
+    await update.effective_message.reply_text(
+        f"✅ {amount:,} سکه به {escape(recipient.full_name)} منتقل شد.",
+        parse_mode="HTML",
+    )
