@@ -1,16 +1,29 @@
-"""Dry-run-first copy of legacy SQLite tables into a SQLAlchemy target database."""
+"""Dry-run-first, transactional copy of legacy SQLite tables to SQLAlchemy targets."""
 from __future__ import annotations
 
 import argparse
 import os
-import shutil
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, create_engine, inspect, select
+from sqlalchemy import MetaData, create_engine, func, inspect, select, text
+from sqlalchemy.engine import make_url
 
 load_dotenv()
+
+
+def _backup_sqlite(source_path: Path) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup_path = source_path.with_name(f"{source_path.stem}.backup-{stamp}{source_path.suffix}")
+    with sqlite3.connect(source_path) as source, sqlite3.connect(backup_path) as backup:
+        source.backup(backup)
+        result = backup.execute("PRAGMA integrity_check").fetchone()[0]
+        if result != "ok":
+            backup_path.unlink(missing_ok=True)
+            raise RuntimeError(f"SQLite backup integrity check failed: {result}")
+    return backup_path
 
 
 def main() -> int:
@@ -21,62 +34,104 @@ def main() -> int:
     parser.add_argument("--yes", action="store_true", help="Required together with --apply.")
     args = parser.parse_args()
 
-    source_path = Path(args.source)
+    source_path = Path(args.source).expanduser().resolve()
     if not source_path.is_file():
         parser.error(f"Source database does not exist: {source_path}")
     if not args.target:
         parser.error("Set DATABASE_URL or provide --target.")
     if args.apply and not args.yes:
         parser.error("--apply requires --yes after reviewing the dry-run.")
-    if args.target.startswith("sqlite") and Path(args.target.removeprefix("sqlite:///")).resolve() == source_path.resolve():
-        parser.error("Source and target must be different databases.")
 
-    source = create_engine(f"sqlite:///{source_path.resolve().as_posix()}")
+    target_url = make_url(args.target)
+    if target_url.get_backend_name() == "sqlite":
+        target_path = Path(target_url.database or "").expanduser().resolve()
+        if target_path == source_path:
+            parser.error("Source and target must be different databases.")
+
+    source = create_engine(f"sqlite:///{source_path.as_posix()}")
     target = create_engine(args.target, pool_pre_ping=True)
-    metadata = MetaData()
-    metadata.reflect(bind=source)
-    tables = metadata.sorted_tables
-
-    with source.connect() as source_conn:
-        counts = {table.name: len(source_conn.execute(select(table)).fetchall()) for table in tables}
-
-    print("Legacy tables discovered:")
-    for name, count in counts.items():
-        print(f"  {name}: {count} rows")
-    if not args.apply:
-        source.dispose()
-        target.dispose()
-        print("DRY RUN ONLY. No target tables or rows were changed.")
-        return 0
-
-    existing = set(inspect(target).get_table_names())
-    conflicts = sorted(existing.intersection(table.name for table in tables))
-    if conflicts:
-        parser.error("Target already contains tables: " + ", ".join(conflicts))
-
-    backup = source_path.with_name(
-        source_path.stem + ".backup-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + source_path.suffix
-    )
-    shutil.copy2(source_path, backup)
-    print(f"SQLite backup created: {backup}")
+    source_metadata = MetaData()
+    source_metadata.reflect(bind=source)
+    source_tables = source_metadata.sorted_tables
 
     try:
-        with target.begin() as connection:
-            metadata.create_all(connection)
-            with source.connect() as source_conn:
-                for table in tables:
-                    rows = source_conn.execute(select(table)).mappings().all()
-                    if rows:
-                        connection.execute(table.insert(), [dict(row) for row in rows])
-    except Exception:
-        print("Migration failed. Target transaction was rolled back where supported.")
-        raise
+        with source.connect() as connection:
+            counts = {
+                table.name: int(connection.execute(
+                    select(func.count()).select_from(table)
+                ).scalar_one())
+                for table in source_tables
+            }
+
+        print("Legacy tables discovered:")
+        for name, count in counts.items():
+            print(f"  {name}: {count} rows")
+        if not args.apply:
+            print("DRY RUN ONLY. No target tables or rows were changed.")
+            return 0
+
+        backup = _backup_sqlite(source_path)
+        print(f"Consistent SQLite backup created: {backup}")
+
+        target_metadata = MetaData()
+        target_metadata.reflect(bind=target)
+        existing_names = set(target_metadata.tables)
+        for source_table in source_tables:
+            if source_table.name not in existing_names:
+                source_table.to_metadata(target_metadata)
+
+        with target.begin() as target_connection, source.connect() as source_connection:
+            target_metadata.create_all(target_connection)
+
+            for source_table in source_tables:
+                target_table = target_metadata.tables[source_table.name]
+                source_columns = set(source_table.c.keys())
+                target_columns = set(target_table.c.keys())
+                missing = sorted(source_columns - target_columns)
+                if missing:
+                    raise RuntimeError(
+                        f"Target table {source_table.name} is missing columns: {', '.join(missing)}"
+                    )
+
+                target_count = int(target_connection.execute(
+                    select(func.count()).select_from(target_table)
+                ).scalar_one())
+                if target_count:
+                    raise RuntimeError(
+                        f"Target table {source_table.name} is not empty; refusing to mix datasets."
+                    )
+
+                result = source_connection.execute(select(source_table))
+                while rows := result.mappings().fetchmany(500):
+                    payload = [
+                        {column: row[column] for column in source_columns}
+                        for row in rows
+                    ]
+                    target_connection.execute(target_table.insert(), payload)
+
+            if target.dialect.name == "postgresql":
+                for table in source_tables:
+                    target_table = target_metadata.tables[table.name]
+                    for column in target_table.primary_key.columns:
+                        sequence = target_connection.execute(
+                            text("SELECT pg_get_serial_sequence(:table_name, :column_name)"),
+                            {"table_name": table.name, "column_name": column.name},
+                        ).scalar_one_or_none()
+                        if sequence:
+                            maximum = target_connection.execute(
+                                select(func.max(target_table.c[column.name]))
+                            ).scalar_one_or_none()
+                            if maximum is not None:
+                                target_connection.execute(
+                                    text("SELECT setval(CAST(:sequence AS regclass), :value, true)"),
+                                    {"sequence": sequence, "value": maximum},
+                                )
+
+        print("Copy completed. Compare table row counts and run application acceptance tests before cutover.")
+        return 0
     finally:
         source.dispose()
         target.dispose()
-
-    print("Copy completed. Validate row counts and application behavior before cutover.")
-    return 0
 
 
 if __name__ == "__main__":
