@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, Table, Column, Integer, String, DateTime, Text, create_engine, text
+from sqlalchemy import MetaData, Table, Column, BigInteger, Integer, String, DateTime, Text, create_engine, text
 from sqlalchemy.engine import Engine
 
 load_dotenv()
@@ -18,17 +18,17 @@ metadata = MetaData()
 
 group_settings = Table(
     "group_settings", metadata,
-    Column("chat_id", Integer, primary_key=True),
-    Column("is_open", Integer, nullable=False, default=1),
-    Column("filter_links", Integer, nullable=False, default=1),
-    Column("filter_spam", Integer, nullable=False, default=1),
-    Column("language", String(8), nullable=False, default="fa"),
+    Column("chat_id", BigInteger, primary_key=True),
+    Column("is_open", Integer, nullable=False, server_default="1"),
+    Column("filter_links", Integer, nullable=False, server_default="1"),
+    Column("filter_spam", Integer, nullable=False, server_default="1"),
+    Column("language", String(8), nullable=False, server_default="fa"),
     Column("welcome_message", Text, nullable=True),
 )
 audit_events = Table(
     "audit_events", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("chat_id", Integer, nullable=False, index=True),
+    Column("chat_id", BigInteger, nullable=False, index=True),
     Column("actor_id", Integer, nullable=False),
     Column("action", String(80), nullable=False),
     Column("outcome", String(20), nullable=False),
@@ -36,15 +36,16 @@ audit_events = Table(
 )
 user_xp = Table(
     "user_xp", metadata,
-    Column("chat_id", Integer, primary_key=True),
-    Column("user_id", Integer, primary_key=True),
+    Column("chat_id", BigInteger, primary_key=True),
+    Column("user_id", BigInteger, primary_key=True),
     Column("xp", Integer, nullable=False, default=0),
-    Column("level", Integer, nullable=False, default=0),
+    Column("level", Integer, nullable=False, server_default="0"),
+    Column("last_xp_at", DateTime, nullable=True),
 )
 wallets = Table(
     "wallets", metadata,
     Column("chat_id", Integer, primary_key=True),
-    Column("user_id", Integer, primary_key=True),
+    Column("user_id", BigInteger, primary_key=True),
     Column("balance", Integer, nullable=False, default=0),
 )
 
