@@ -18,16 +18,16 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 - [x] Centralize authorization and permission scopes (Telegram-admin checks fail closed).
 - [x] Add process-local action quotas and Telegram API rate limiting (distributed Redis limits and callback-specific policies remain pending).
 - [x] Add SQLite-backed audit events and safe permission-denial handling (action-result auditing remains to do).
-- [ ] Add health checks and graceful shutdown.
+- [x] Add dashboard database health endpoint and rely on PTB polling lifecycle for signal-driven shutdown (a separate bot liveness endpoint remains pending).
 - [ ] Add security tests for privilege escalation and malformed input.
 
 ## Phase 2 — Data and module architecture
 
 - [ ] Introduce repositories and service boundaries.
-- [ ] Add SQLAlchemy models and Alembic migrations.
+- [x] Add SQLAlchemy table metadata and Alembic migrations for dashboard/service-owned tables.
 - [ ] Support PostgreSQL production and SQLite Lite mode.
-- [ ] Add Redis cache/rate-limit adapters with local fallback.
-- [ ] Migrate legacy SQLite data with dry-run and backup support.
+- [x] Add Redis cache adapter with bounded memory fallback; action limits remain process-local.
+- [x] Add dry-run-first SQLite-to-SQLAlchemy migration CLI with online backup, transactional copy, empty-target checks, and PostgreSQL sequence repair.
 
 ## Phase 3 — Community management
 
@@ -40,25 +40,25 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 ## Phase 4 — Engagement and fun
 
 - [x] Preserve and integrate XP, levels, ranks, and leaderboards (profiles remain pending).
-- [ ] Daily/weekly quests and achievements.
+- [x] Add a daily 20-message quest and four persistent activity/level achievements (weekly quest editor remains pending).
 - [x] Add SQLite wallets, UTC daily reward claims, atomic peer transfers, bounded amounts, and append-only ledger triggers (shop/inventory remain pending).
-- [ ] Shop, inventory, rewards, and safe peer transfers.
-- [ ] Mini-games: quiz, word guessing, trivia, polls, competitions.
+- [x] Add a small cosmetic shop, persistent inventory, atomic purchases, and idempotent game/quest rewards.
+- [x] Add quiz and word-guessing rounds (polls and tournaments remain pending).
 - [ ] Anti-farming rules and configurable reward limits.
 
 ## Phase 5 — Web control panel
 
-- [ ] FastAPI backend and secure authentication.
+- [x] Add FastAPI read-only operations dashboard, Bearer token authentication, health endpoint, and response security headers.
 - [ ] Group-scoped dashboard access and role enforcement.
 - [ ] Moderation, configuration, analytics, and economy views.
 - [ ] CSRF protection, secure cookies, session expiry, and audit events.
 
 ## Phase 6 — Plugin system and operations
 
-- [ ] Explicit plugin registry and lifecycle contract.
-- [ ] Plugin permission declarations and configuration validation.
-- [ ] Dockerfiles and Docker Compose profiles.
-- [ ] Backup/restore and operational runbooks.
+- [x] Add explicit allowlist-based plugin registry and setup/shutdown lifecycle.
+- [x] Validate plugin permission declarations and reject non-allowlisted plugins.
+- [x] Add a non-root runtime Dockerfile and Docker Compose bot/dashboard profile.
+- [x] Add SQLite online backup/guarded restore scripts; operator runbook is documented.
 - [ ] Metrics, health endpoints, and log redaction.
 
 ## Phase 7 — Release candidate and 2.0.0
