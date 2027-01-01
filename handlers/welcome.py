@@ -2,7 +2,9 @@
 Welcome new members with a friendly message.
 """
 
-from html import escape\n\nfrom telegram import Update, ChatMemberUpdated
+from html import escape
+
+from telegram import Update, ChatMemberUpdated
 from telegram.ext import ContextTypes
 from telegram.constants import ChatMemberStatus
 
