@@ -4,6 +4,7 @@ Main entry point
 """
 
 import logging
+import os
 from telegram.ext import (
     ApplicationBuilder, CommandHandler, MessageHandler,
     ChatMemberHandler, AIORateLimiter, filters
@@ -27,6 +28,7 @@ from config import (
     API_WRITE_TIMEOUT_SEC, API_POOL_TIMEOUT_SEC,
 )
 from core.logging import configure_logging
+from core.plugins import PluginRegistry
 
 configure_logging(LOG_LEVEL)
 logger = logging.getLogger(__name__)
@@ -55,6 +57,19 @@ def main():
         logger.info("🔗 Telegram proxy configured")
 
     app = builder.build()
+    enabled_plugins = {
+        name.strip() for name in os.getenv("ENABLED_PLUGINS", "").split(",")
+        if name.strip()
+    }
+    app.bot_data["plugin_registry"] = PluginRegistry(enabled_plugins)
+
+    async def handle_error(update, context):
+        logger.error(
+            "Unhandled update error (type=%s)",
+            type(context.error).__name__ if context.error else "unknown",
+        )
+
+    app.add_error_handler(handle_error)
 
     app.add_handler(ChatMemberHandler(welcome_new_member, ChatMemberHandler.CHAT_MEMBER))
 
