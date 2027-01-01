@@ -29,7 +29,7 @@ audit_events = Table(
     "audit_events", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("chat_id", BigInteger, nullable=False, index=True),
-    Column("actor_id", Integer, nullable=False),
+    Column("actor_id", BigInteger, nullable=False),
     Column("action", String(80), nullable=False),
     Column("outcome", String(20), nullable=False),
     Column("created_at", DateTime, nullable=True),
@@ -38,13 +38,13 @@ user_xp = Table(
     "user_xp", metadata,
     Column("chat_id", BigInteger, primary_key=True),
     Column("user_id", BigInteger, primary_key=True),
-    Column("xp", Integer, nullable=False, default=0),
+    Column("xp", Integer, nullable=False, server_default="0"),
     Column("level", Integer, nullable=False, server_default="0"),
     Column("last_xp_at", DateTime, nullable=True),
 )
 wallets = Table(
     "wallets", metadata,
-    Column("chat_id", Integer, primary_key=True),
+    Column("chat_id", BigInteger, primary_key=True),
     Column("user_id", BigInteger, primary_key=True),
     Column("balance", Integer, nullable=False, default=0),
 )
