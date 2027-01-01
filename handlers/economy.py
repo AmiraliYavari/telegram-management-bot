@@ -13,6 +13,7 @@ from utils.database import (
 )
 from utils.i18n import t
 from config import XP_PER_MESSAGE, XP_COOLDOWN_SEC
+from utils.rate_limit import allow_action
 
 MEDALS = ["🥇", "🥈", "🥉"] + ["👤"] * 10
 
@@ -85,6 +86,8 @@ DAILY_REWARD = 100
 
 async def cmd_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id, user = update.effective_chat.id, update.effective_user
+    if not allow_action(context, chat_id, user.id, "economy.wallet", limit=5, window_seconds=10):
+        return await update.effective_message.reply_text("⏳ کمی آهسته‌تر؛ چند ثانیه بعد تلاش کن.")
     balance = get_wallet_balance(chat_id, user.id)
     await update.effective_message.reply_text(
         f"👛 موجودی کیف پول شما: <b>{balance:,} سکه</b>",
@@ -94,6 +97,8 @@ async def cmd_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def cmd_daily(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id, user = update.effective_chat.id, update.effective_user
+    if not allow_action(context, chat_id, user.id, "economy.daily", limit=2, window_seconds=10):
+        return await update.effective_message.reply_text("⏳ کمی آهسته‌تر؛ چند ثانیه بعد تلاش کن.")
     if claim_daily_reward(chat_id, user.id, DAILY_REWARD):
         balance = get_wallet_balance(chat_id, user.id)
         await update.effective_message.reply_text(
@@ -104,6 +109,9 @@ async def cmd_daily(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    sender = update.effective_user
+    if not allow_action(context, update.effective_chat.id, sender.id, "economy.pay", limit=3, window_seconds=30):
+        return await update.effective_message.reply_text("⏳ تعداد انتقال‌ها زیاد است؛ کمی بعد تلاش کن.")
     if not update.effective_message.reply_to_message:
         return await update.effective_message.reply_text(
             "برای انتقال سکه، روی پیام گیرنده ریپلای کن و بنویس: /pay <amount>"
@@ -114,7 +122,6 @@ async def cmd_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
         amount = int(context.args[0])
     except ValueError:
         return await update.effective_message.reply_text("مقدار باید عدد صحیح باشد.")
-    sender = update.effective_user
     recipient = update.effective_message.reply_to_message.from_user
     if not recipient or recipient.is_bot:
         return await update.effective_message.reply_text("گیرنده معتبر نیست.")
