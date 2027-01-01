@@ -13,14 +13,14 @@ from utils.database import (
     add_warning, clear_warnings, count_warnings,
     log_message, recent_message_count
 )
-from utils.helpers import is_admin, get_target_user, MUTE_PERMISSIONS, FULL_PERMISSIONS
+from utils.authorization import authorize, get_target_user, MUTE_PERMISSIONS, FULL_PERMISSIONS
 from config import WARN_LIMIT, SPAM_THRESHOLD, SPAM_WINDOW_SEC
 
 URL_RE = re.compile(r"(https?://|t\.me/|@\w{5,})", re.IGNORECASE)
 
 
 async def cmd_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.warn", audit_action="moderation.warn"):
         return await update.message.reply_text("⛔ فقط ادمین‌ها می‌تونن اخطار بدن.")
 
     uid, name = await get_target_user(update, context)
@@ -45,7 +45,7 @@ async def cmd_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_unwarn(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.unwarn", audit_action="moderation.unwarn"):
         return
     uid, name = await get_target_user(update, context)
     if not uid:
@@ -55,7 +55,7 @@ async def cmd_unwarn(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.ban", audit_action="moderation.ban"):
         return
     uid, name = await get_target_user(update, context)
     if not uid:
@@ -65,7 +65,7 @@ async def cmd_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.unban", audit_action="moderation.unban"):
         return
     uid, name = await get_target_user(update, context)
     if not uid:
@@ -75,7 +75,7 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_mute(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.mute", audit_action="moderation.mute"):
         return
     uid, name = await get_target_user(update, context)
     if not uid:
@@ -97,7 +97,7 @@ async def cmd_mute(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_unmute(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "moderation.unmute", audit_action="moderation.unmute"):
         return
     uid, name = await get_target_user(update, context)
     if not uid:
