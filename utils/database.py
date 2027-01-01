@@ -53,6 +53,36 @@ def init_db():
                 last_xp_at  TIMESTAMP,
                 PRIMARY KEY (chat_id, user_id)
             );
+
+            CREATE TABLE IF NOT EXISTS access_roles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                UNIQUE(chat_id, name)
+            );
+            CREATE TABLE IF NOT EXISTS role_permissions (
+                role_id INTEGER NOT NULL,
+                permission TEXT NOT NULL,
+                PRIMARY KEY(role_id, permission),
+                FOREIGN KEY(role_id) REFERENCES access_roles(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS user_roles (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                role_id INTEGER NOT NULL,
+                granted_by INTEGER,
+                granted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(chat_id, user_id, role_id),
+                FOREIGN KEY(role_id) REFERENCES access_roles(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS audit_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                actor_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
         """)
 
         # Backward-compatible schema migrations.
@@ -278,3 +308,90 @@ def get_user_rank(chat_id: int, user_id: int) -> int:
             (chat_id, chat_id, user_id)
         ).fetchone()
     return row["rank"] if row else 0
+
+
+# Role-based access control and audit persistence
+
+def create_access_role(chat_id: int, name: str) -> int:
+    normalized = name.strip().lower()
+    if not normalized or len(normalized) > 32:
+        raise ValueError("Role name must contain 1-32 characters.")
+    with _conn() as con:
+        con.execute(
+            "INSERT OR IGNORE INTO access_roles (chat_id, name) VALUES (?, ?)",
+            (chat_id, normalized),
+        )
+        row = con.execute(
+            "SELECT id FROM access_roles WHERE chat_id=? AND name=?",
+            (chat_id, normalized),
+        ).fetchone()
+    return int(row["id"])
+
+
+def set_role_permissions(role_id: int, permissions: list[str]) -> None:
+    allowed = {
+        "moderation.warn", "moderation.unwarn", "moderation.ban",
+        "moderation.unban", "moderation.mute", "moderation.unmute",
+        "group.stats", "group.settings", "group.schedule",
+    }
+    if any(permission not in allowed for permission in permissions):
+        raise ValueError("Unknown permission identifier.")
+    with _conn() as con:
+        con.execute("DELETE FROM role_permissions WHERE role_id=?", (role_id,))
+        con.executemany(
+            "INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)",
+            [(role_id, permission) for permission in sorted(set(permissions))],
+        )
+
+
+def assign_access_role(chat_id: int, user_id: int, role_id: int, granted_by: int) -> None:
+    with _conn() as con:
+        con.execute(
+            """INSERT OR IGNORE INTO user_roles (chat_id, user_id, role_id, granted_by)
+               VALUES (?, ?, ?, ?)""",
+            (chat_id, user_id, role_id, granted_by),
+        )
+
+
+def revoke_access_role(chat_id: int, user_id: int, role_id: int) -> None:
+    with _conn() as con:
+        con.execute(
+            "DELETE FROM user_roles WHERE chat_id=? AND user_id=? AND role_id=?",
+            (chat_id, user_id, role_id),
+        )
+
+
+def user_has_permission(chat_id: int, user_id: int, permission: str) -> bool:
+    with _conn() as con:
+        row = con.execute(
+            """SELECT 1
+               FROM user_roles ur
+               JOIN role_permissions rp ON rp.role_id=ur.role_id
+               JOIN access_roles ar ON ar.id=ur.role_id AND ar.chat_id=ur.chat_id
+               WHERE ur.chat_id=? AND ur.user_id=? AND rp.permission=?
+               LIMIT 1""",
+            (chat_id, user_id, permission),
+        ).fetchone()
+    return row is not None
+
+
+def write_audit_event(chat_id: int, actor_id: int, action: str, outcome: str) -> None:
+    if not action or len(action) > 80 or outcome not in {"allowed", "denied", "success", "failure"}:
+        raise ValueError("Invalid audit event.")
+    with _conn() as con:
+        con.execute(
+            """INSERT INTO audit_events (chat_id, actor_id, action, outcome)
+               VALUES (?, ?, ?, ?)""",
+            (chat_id, actor_id, action, outcome),
+        )
+
+
+def get_recent_audit_events(chat_id: int, limit: int = 50) -> list[sqlite3.Row]:
+    safe_limit = max(1, min(int(limit), 200))
+    with _conn() as con:
+        return con.execute(
+            """SELECT actor_id, action, outcome, created_at
+               FROM audit_events WHERE chat_id=?
+               ORDER BY id DESC LIMIT ?""",
+            (chat_id, safe_limit),
+        ).fetchall()
