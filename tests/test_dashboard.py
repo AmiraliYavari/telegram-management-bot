@@ -1,4 +1,3 @@
-import os
 from fastapi.testclient import TestClient
 
 from dashboard.app import create_app
