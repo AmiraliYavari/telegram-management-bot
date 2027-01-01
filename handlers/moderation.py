@@ -13,7 +13,8 @@ from utils.database import (
     add_warning, clear_warnings, count_warnings,
     log_message, recent_message_count
 )
-from utils.authorization import authorize, get_target_user, MUTE_PERMISSIONS, FULL_PERMISSIONS
+from utils.authorization import authorize
+from utils.helpers import is_admin, get_target_user, MUTE_PERMISSIONS, FULL_PERMISSIONS
 from config import WARN_LIMIT, SPAM_THRESHOLD, SPAM_WINDOW_SEC
 
 URL_RE = re.compile(r"(https?://|t\.me/|@\w{5,})", re.IGNORECASE)
@@ -21,7 +22,7 @@ URL_RE = re.compile(r"(https?://|t\.me/|@\w{5,})", re.IGNORECASE)
 
 async def cmd_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await authorize(update, context, "moderation.warn", audit_action="moderation.warn"):
-        return await update.message.reply_text("⛔ فقط ادمین‌ها می‌تونن اخطار بدن.")
+        return
 
     uid, name = await get_target_user(update, context)
     if not uid:
