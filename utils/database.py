@@ -84,12 +84,6 @@ def init_db():
             CREATE TRIGGER IF NOT EXISTS wallet_transactions_no_delete
                 BEFORE DELETE ON wallet_transactions
                 BEGIN SELECT RAISE(ABORT, 'wallet ledger is append-only'); END;
-            CREATE TRIGGER IF NOT EXISTS wallet_transactions_no_update
-                BEFORE UPDATE ON wallet_transactions
-                BEGIN SELECT RAISE(ABORT, 'wallet ledger is append-only'); END;
-            CREATE TRIGGER IF NOT EXISTS wallet_transactions_no_delete
-                BEFORE DELETE ON wallet_transactions
-                BEGIN SELECT RAISE(ABORT, 'wallet ledger is append-only'); END;
 
             CREATE TABLE IF NOT EXISTS access_roles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
