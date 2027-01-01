@@ -39,6 +39,11 @@ async def cmd_role(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     args = context.args
 
+    if args and args[0].lower() == "list":
+        roles = list_access_roles(chat_id)
+        lines = [f"• {escape(row['name'])}" for row in roles] or ["هنوز نقشی ساخته نشده است."]
+        return await update.effective_message.reply_text("\n".join(lines), parse_mode="HTML")
+
     if len(args) < 2:
         return await update.effective_message.reply_text(
             "دستورها:\n/role create <name>\n/role grant <name> (با ریپلای به کاربر)\n"
@@ -54,11 +59,6 @@ async def cmd_role(update: Update, context: ContextTypes.DEFAULT_TYPE):
         create_access_role(chat_id, name)
         write_audit_event(chat_id, user_id, "rbac.role.create", "success")
         return await update.effective_message.reply_text(f"✅ نقش <code>{escape(name)}</code> ایجاد شد.", parse_mode="HTML")
-
-    if action == "list":
-        roles = list_access_roles(chat_id)
-        lines = [f"• {escape(row['name'])}" for row in roles] or ["هنوز نقشی ساخته نشده است."]
-        return await update.effective_message.reply_text("\n".join(lines), parse_mode="HTML")
 
     role = get_access_role(chat_id, name)
     if not role:
