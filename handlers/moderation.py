@@ -44,7 +44,7 @@ async def cmd_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     else:
         await update.message.reply_text(
-            f"⚠️ <b>{name}</b> اخطار گرفت ({total}/{WARN_LIMIT})\n📝 دلیل: {reason}",
+            f"⚠️ <b>{safe_name}</b> اخطار گرفت ({total}/{WARN_LIMIT})\n📝 دلیل: {safe_reason}",
             parse_mode="HTML"
         )
 
