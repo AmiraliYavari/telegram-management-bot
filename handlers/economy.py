@@ -7,7 +7,10 @@ from html import escape
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from utils.database import (\n    add_xp, get_user_xp, get_user_rank, get_message_leaderboard,\n    get_wallet_balance, claim_daily_reward, transfer_coins,\n)
+from utils.database import (
+    add_xp, get_user_xp, get_user_rank, get_message_leaderboard,
+    get_wallet_balance, claim_daily_reward, transfer_coins,
+)
 from utils.i18n import t
 from config import XP_PER_MESSAGE, XP_COOLDOWN_SEC
 
