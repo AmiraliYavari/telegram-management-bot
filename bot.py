@@ -17,6 +17,7 @@ from handlers.stats import cmd_stats
 from handlers.schedule import cmd_open, cmd_close, cmd_schedule
 from handlers.language import cmd_setlang, cmd_setwelcome
 from handlers.economy import track_xp, cmd_rank, cmd_top
+from handlers.roles import cmd_role, cmd_audit
 from utils.database import init_db
 from config import (
     BOT_TOKEN, PROXY_URL, LOG_LEVEL,
@@ -72,6 +73,9 @@ def main():
 
     app.add_handler(CommandHandler("rank", cmd_rank))
     app.add_handler(CommandHandler("top", cmd_top))
+
+    app.add_handler(CommandHandler("role", cmd_role))
+    app.add_handler(CommandHandler("audit", cmd_audit))
 
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, filter_links_and_spam))
     app.add_handler(
