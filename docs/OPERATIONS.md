@@ -11,9 +11,10 @@
 
 1. Copy `.env.example` to `.env`.
 2. Configure `BOT_TOKEN` and a long random `DASHBOARD_API_TOKEN`.
-3. Run `docker compose up -d --build`.
-4. The dashboard listens on `127.0.0.1:8000`. Use an HTTPS reverse proxy for remote access.
-5. Check `GET /health` and inspect container logs.
+3. The dashboard container runs `alembic upgrade head` before starting the ASGI app.
+4. Run `docker compose up -d --build`.
+5. The dashboard listens on `127.0.0.1:8000`. Use an HTTPS reverse proxy for remote access.
+6. Check `GET /health` and inspect container logs.
 
 ## SQLite backup and restore
 
