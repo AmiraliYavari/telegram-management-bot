@@ -22,7 +22,7 @@ class PluginRegistry:
     def register(self, plugin: Plugin) -> None:
         if not plugin.name or len(plugin.name) > 64:
             raise ValueError("Plugin name must contain 1-64 characters.")
-        if self._allowed and plugin.name not in self._allowed:
+        if plugin.name not in self._allowed:
             raise PermissionError("Plugin is not in the allowlist.")
         if plugin.name in self._plugins:
             raise ValueError("Plugin is already registered.")
