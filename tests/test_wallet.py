@@ -38,3 +38,8 @@ def test_wallet_transfer_rejects_invalid_targets_and_amounts(isolated_db):
 def test_wallets_are_isolated_per_chat(isolated_db):
     database.claim_daily_reward(-1001, 10, 100)
     assert database.get_wallet_balance(-1002, 10) == 0
+
+
+def test_wallet_amount_is_bounded(isolated_db):
+    with pytest.raises(ValueError):
+        database.transfer_coins(-1001, 10, 20, 1_000_000_001)
