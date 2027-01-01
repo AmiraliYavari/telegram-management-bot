@@ -8,11 +8,11 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from utils.database import get_stats
-from utils.helpers import is_admin
+from utils.authorization import authorize
 
 
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.stats", audit_action="group.stats"):
         return await update.effective_message.reply_text(
             "⛔ فقط ادمین‌ها می‌تونن آمار ببینن. اگر مشکل شبکه وجود دارد، دوباره تلاش کنید."
         )
