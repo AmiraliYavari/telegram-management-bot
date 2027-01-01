@@ -58,8 +58,8 @@ Built with Python and powered by the `python-telegram-bot` framework, the projec
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/telegram-admin-bot.git
-cd telegram-admin-bot
+git clone --branch feature/v2.0.0-foundation https://github.com/AmiraliYavari/telegram-management-bot.git
+cd telegram-management-bot
 ```
 
 ### 2. Create a Virtual Environment
@@ -142,6 +142,46 @@ The following commands are available for group administration and member interac
 | `/setwelcome` | Set a custom welcome message. | `/setwelcome Hello {name}!` |
 | `/setwelcome reset` | Restore the default welcome message. | `/setwelcome reset` |
 
+### Roles and Audit (v2 development branch)
+
+| Command | Description | Usage |
+|---|---|---|
+| `/role create <name>` | Create a group-scoped role. | `/role create moderator` |
+| `/role grant <name>` | Assign a role to the replied-to member. | Reply + `/role grant moderator` |
+| `/role revoke <name>` | Remove a role from the replied-to member. | Reply + `/role revoke moderator` |
+| `/role permissions <name> <list>` | Set comma-separated permissions. | `/role permissions moderator moderation.warn,group.stats` |
+| `/role show <name>` | Show role permissions. | `/role show moderator` |
+| `/role list` | List roles in this group. | `/role list` |
+| `/audit [1-30]` | Show recent administrative audit events. | `/audit 10` |
+
+Role creation, assignment, revocation, permission changes, and audit inspection are restricted to verified Telegram administrators. Custom roles cannot manage roles.
+
+### Virtual Economy (v2 development branch)
+
+| Command | Description | Usage |
+|---|---|---|
+| `/wallet` | Show your balance in this group. | `/wallet` |
+| `/daily` | Claim the daily reward (100 coins, UTC day boundary). | `/daily` |
+| `/pay <amount>` | Transfer coins to the replied-to member. | Reply + `/pay 25` |
+
+Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts, and are recorded in an append-only SQLite ledger. These are virtual game points, not money.
+
+### Engagement, Mini-Games and Shop (v2)
+
+| Command | Description |
+|---|---|
+| `/quiz` | Start a multiple-choice quiz. |
+| `/answer 1` | Submit an answer to the active quiz. |
+| `/word start` | Start a word-guessing round. |
+| `/word guess a` | Guess one letter. |
+| `/quest` | Check and claim the daily 20-message quest (50 coins). |
+| `/achievements` | View unlocked achievements. |
+| `/shop` | Browse the cosmetic item catalog. |
+| `/buy badge_bronze 1` | Buy an item. |
+| `/inventory` | View your purchased items. |
+
+Game rounds are stored in process memory and expire; an application restart clears active games. Game and quest reward records are persisted and idempotent.
+
 ### XP and Ranking System
 
 | Command | Description | Usage |
@@ -152,6 +192,37 @@ The following commands are available for group administration and member interac
 Members earn experience points through regular participation. An XP cooldown prevents excessive point accumulation from consecutive messages.
 
 The leveling system automatically calculates progression and sends notifications when members reach a new level.
+
+### Deployment and Operations (v2)
+
+Install dependencies and copy `.env.example` to `.env`. Set `BOT_TOKEN`. For the dashboard, set `DASHBOARD_API_TOKEN` to a random secret with at least 32 characters. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Start the bot and dashboard together with Docker Compose:
+
+```bash
+docker compose up -d --build
+```
+
+The dashboard is bound to localhost port 8000 by default. Put it behind an HTTPS reverse proxy before remote access. Its API is read-only and requires an Authorization Bearer token.
+
+Alembic manages SQLAlchemy service tables:
+
+```bash
+alembic upgrade head
+alembic current
+```
+
+Inspect a legacy SQLite migration first (no writes):
+
+```bash
+python -m scripts.migrate_legacy --source data/bot.db --target "$DATABASE_URL"
+```
+
+Only after reviewing the dry run, backing up the source and preparing an empty target, perform the copy with `--apply --yes`. The migration utility does not switch the legacy Telegram handlers to PostgreSQL; those handlers continue to use `DB_PATH` until a separately validated backend cutover is implemented.
 
 ## Configuration
 
@@ -207,6 +278,8 @@ telegram-admin-bot/
     ├── i18n.py
     └── helpers.py
 ```
+
+See [docs/OPERATIONS.md](docs/OPERATIONS.md) for backup, restore, dashboard security, and database migration procedures.
 
 ## Development
 

@@ -7,14 +7,14 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from utils.database import set_language, set_welcome_message
-from utils.helpers import is_admin
+from utils.authorization import authorize
 from utils.i18n import t, available_languages
 
 
 async def cmd_setlang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
 
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.settings", audit_action="group.settings"):
         return await update.message.reply_text(t(chat_id, "setlang_admin_only"))
 
     langs = available_languages()
@@ -38,7 +38,7 @@ async def cmd_setlang(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_setwelcome(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
 
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.settings", audit_action="group.settings"):
         return await update.message.reply_text(t(chat_id, "welcome_admin_only"))
 
     if not context.args:

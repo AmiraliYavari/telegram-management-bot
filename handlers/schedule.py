@@ -9,7 +9,7 @@ from telegram import Update, ChatPermissions
 from telegram.ext import ContextTypes
 
 from utils.database import set_group_open
-from utils.helpers import is_admin
+from utils.authorization import authorize
 
 _OPEN_PERMS = ChatPermissions(can_send_messages=True, can_send_other_messages=True,
                                can_add_web_page_previews=True)
@@ -17,7 +17,7 @@ _CLOSE_PERMS = ChatPermissions(can_send_messages=False)
 
 
 async def cmd_open(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.schedule", audit_action="group.schedule"):
         return
 
     await context.bot.set_chat_permissions(update.effective_chat.id, _OPEN_PERMS)
@@ -26,7 +26,7 @@ async def cmd_open(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.schedule", audit_action="group.schedule"):
         return
 
     await context.bot.set_chat_permissions(update.effective_chat.id, _CLOSE_PERMS)
@@ -44,7 +44,7 @@ async def cmd_schedule(update: Update, context: ContextTypes.DEFAULT_TYPE):
       /schedule open  09:00
       /schedule close 23:00
     """
-    if not await is_admin(update, context):
+    if not await authorize(update, context, "group.schedule", audit_action="group.schedule"):
         return
 
     usage = "استفاده: /schedule open HH:MM  یا  /schedule close HH:MM"
