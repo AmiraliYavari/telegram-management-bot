@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from contextlib import asynccontextmanager
 
@@ -13,9 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from core.persistence import engine, ensure_schema, ping
+from core.cache import Cache
 
 load_dotenv()
 _bearer = HTTPBearer(auto_error=False)
+_summary_cache = Cache()
 
 _DASHBOARD_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -105,6 +108,9 @@ def create_app() -> FastAPI:
 
     @app.get("/api/summary", dependencies=[Depends(_require_token)])
     def summary() -> dict:
+        cached = _summary_cache.get("dashboard:summary:v1")
+        if cached:
+            return json.loads(cached)
         try:
             with engine.connect() as connection:
                 metrics = {}
@@ -119,7 +125,9 @@ def create_app() -> FastAPI:
                     """SELECT chat_id, actor_id, action, outcome, created_at
                        FROM audit_events ORDER BY id DESC LIMIT 20"""
                 )).mappings().all()
-            return {"metrics": metrics, "recent_audit": [dict(row) for row in recent]}
+            payload = {"metrics": metrics, "recent_audit": [dict(row) for row in recent]}
+            _summary_cache.set("dashboard:summary:v1", json.dumps(payload, default=str), ttl=15)
+            return payload
         except SQLAlchemyError as exc:
             raise HTTPException(status_code=503, detail="Dashboard data unavailable") from exc
 
