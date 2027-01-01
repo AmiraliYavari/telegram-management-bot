@@ -12,6 +12,7 @@ from utils.database import (
     revoke_access_role, set_role_permissions, write_audit_event,
 )
 from utils.helpers import is_admin, get_target_user
+from utils.rate_limit import allow_action
 
 PERMISSIONS = {
     "moderation.warn", "moderation.unwarn", "moderation.ban",
@@ -23,6 +24,9 @@ PERMISSIONS = {
 async def _verified_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
     chat, user, message = update.effective_chat, update.effective_user, update.effective_message
     if not chat or not user or not message:
+        return False
+    if not allow_action(context, chat.id, user.id, "rbac.manage", limit=5, window_seconds=10):
+        await message.reply_text("⏳ تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کن.")
         return False
     status = await is_admin(update, context)
     if status is True:
