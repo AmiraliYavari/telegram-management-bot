@@ -72,7 +72,10 @@ def main():
     app.add_handler(CommandHandler("setwelcome", cmd_setwelcome))
 
     app.add_handler(CommandHandler("rank", cmd_rank))
-    app.add_handler(CommandHandler("top", cmd_top))\n    app.add_handler(CommandHandler("wallet", cmd_wallet))\n    app.add_handler(CommandHandler("daily", cmd_daily))\n    app.add_handler(CommandHandler("pay", cmd_pay))
+    app.add_handler(CommandHandler("top", cmd_top))
+    app.add_handler(CommandHandler("wallet", cmd_wallet))
+    app.add_handler(CommandHandler("daily", cmd_daily))
+    app.add_handler(CommandHandler("pay", cmd_pay))
 
     app.add_handler(CommandHandler("role", cmd_role))
     app.add_handler(CommandHandler("audit", cmd_audit))
