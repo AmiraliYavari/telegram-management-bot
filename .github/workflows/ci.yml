@@ -34,4 +34,5 @@ jobs:
       - name: Test
         env:
           BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE"
+          DATABASE_URL: sqlite:///./.ci-migrations.db
         run: python -m pytest -q
