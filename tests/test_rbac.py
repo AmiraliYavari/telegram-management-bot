@@ -40,3 +40,10 @@ def test_audit_limit_is_bounded(isolated_db):
     for index in range(3):
         database.write_audit_event(-1001, index, "test.event", "success")
     assert len(database.get_recent_audit_events(-1001, limit=9999)) == 3
+
+
+def test_audit_log_is_append_only(isolated_db):
+    database.write_audit_event(-1001, 8, "test.action", "success")
+    with pytest.raises(database.sqlite3.IntegrityError):
+        with database._conn() as con:
+            con.execute("DELETE FROM audit_events WHERE chat_id=?", (-1001,))
