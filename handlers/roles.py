@@ -102,11 +102,6 @@ async def cmd_role(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML",
         )
 
-    if action == "list":
-        roles = list_access_roles(chat_id)
-        lines = [f"• {escape(row['name'])}" for row in roles] or ["هنوز نقشی ساخته نشده است."]
-        return await update.effective_message.reply_text("\n".join(lines), parse_mode="HTML")
-
     await update.effective_message.reply_text("عملیات نامعتبر است. /role برای راهنما")
 
 
