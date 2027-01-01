@@ -41,7 +41,7 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 
 - [ ] User profiles, XP, levels, ranks, and leaderboards.
 - [ ] Daily/weekly quests and achievements.
-- [ ] Virtual wallets and append-only transaction ledger.
+- [x] Add SQLite wallets, daily reward claims, atomic peer transfers, and append-only ledger triggers (shop/inventory remain pending).
 - [ ] Shop, inventory, rewards, and safe peer transfers.
 - [ ] Mini-games: quiz, word guessing, trivia, polls, competitions.
 - [ ] Anti-farming rules and configurable reward limits.
