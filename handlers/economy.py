@@ -1,16 +1,8 @@
 """
 Lightweight XP / leveling system for active members.
-
-- Every non-command text message earns XP_PER_MESSAGE points, subject to a
-  per-user cooldown (XP_COOLDOWN_SEC) so people can't farm levels by
-  spamming — the anti-spam filter would catch that anyway, but the cooldown
-  keeps XP meaningful on its own.
-- Levels follow a simple curve (see utils.database._level_for_xp): each
-  level requires progressively more XP than the last.
-- /rank            → your own level, XP and position on the leaderboard.
-- /top             → top 10 members in the group by XP.
-- On level-up, the bot posts a small congratulation message in the group.
 """
+
+from html import escape
 
 from telegram import Update
 from telegram.ext import ContextTypes
@@ -23,7 +15,6 @@ MEDALS = ["🥇", "🥈", "🥉"] + ["👤"] * 10
 
 
 async def track_xp(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Attach this as a (low-priority) group handler for text messages."""
     msg = update.effective_message
     if not msg or not msg.text or not update.effective_user:
         return
@@ -54,14 +45,13 @@ async def cmd_rank(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     rank = get_user_rank(chat_id, user.id)
     await update.message.reply_text(
-        t(chat_id, "rank_title", name=user.full_name) + "\n" +
+        t(chat_id, "rank_title", name=escape(user.full_name)) + "\n" +
         t(chat_id, "rank_line", rank=rank, level=row["level"], xp=row["xp"]),
         parse_mode="HTML"
     )
 
 
 async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Ranks members by how many messages they've actually sent."""
     chat_id = update.effective_chat.id
     rows = get_message_leaderboard(chat_id, limit=10)
 
@@ -70,20 +60,17 @@ async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     entries = []
     for i, row in enumerate(rows):
-        try:
-            member = await context.bot.get_chat_member(chat_id, row["user_id"])
-            u = member.user
-            name = f"@{u.username}" if u.username else "Unknown"
-        except Exception:
-            name = "Unknown"
+        raw_name = row["username"] or row["user_name"] or str(row["user_id"])
+        name = f"@{raw_name}" if row["username"] else raw_name
         entries.append(
-            t(chat_id, "leaderboard_line", medal=MEDALS[i], name=name, count=row["msg_count"])
+            t(chat_id, "leaderboard_line",
+              medal=MEDALS[i], name=escape(name), count=row["msg_count"])
         )
 
     text = (
         t(chat_id, "leaderboard_title") + "\n"
-        "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n"
+        "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈\n"
         + "\n".join(entries) +
-        "\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
+        "\n┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
     )
     await update.message.reply_text(text, parse_mode="HTML")
