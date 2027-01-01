@@ -34,6 +34,22 @@ configure_logging(LOG_LEVEL)
 logger = logging.getLogger(__name__)
 
 
+async def _post_init(application):
+    registry = application.bot_data.get("plugin_registry")
+    if registry is not None:
+        registry.start(application)
+        logger.info("Plugin registry initialized (%d plugins)", len(registry.list()))
+
+
+async def _post_shutdown(application):
+    registry = application.bot_data.get("plugin_registry")
+    if registry is not None:
+        try:
+            registry.stop()
+        except Exception as exc:
+            logger.error("Plugin shutdown error (type=%s)", type(exc).__name__)
+
+
 def main():
     init_db()
     logger.info("✅ Database initialized")
@@ -41,6 +57,8 @@ def main():
     builder = (
         ApplicationBuilder()
         .token(BOT_TOKEN)
+        .post_init(_post_init)
+        .post_shutdown(_post_shutdown)
         .rate_limiter(AIORateLimiter(overall_max_rate=25, group_max_rate=18))
         .connect_timeout(API_CONNECT_TIMEOUT_SEC)
         .read_timeout(API_READ_TIMEOUT_SEC)
