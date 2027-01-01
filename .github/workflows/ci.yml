@@ -28,4 +28,4 @@ jobs:
       - name: Test
         env:
           BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE"
-        run: pytest -q
+        run: python -m pytest -q
