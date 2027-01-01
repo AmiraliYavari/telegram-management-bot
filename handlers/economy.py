@@ -42,6 +42,8 @@ async def track_xp(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_rank(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     user = update.effective_user
+    if not allow_action(context, chat_id, user.id, "engagement.rank", limit=5, window_seconds=10):
+        return await update.effective_message.reply_text("⏳ چند ثانیه بعد دوباره تلاش کن.")
 
     row = get_user_xp(chat_id, user.id)
     if not row:
@@ -57,6 +59,9 @@ async def cmd_rank(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
+    user_id = update.effective_user.id
+    if not allow_action(context, chat_id, user_id, "engagement.top", limit=3, window_seconds=10):
+        return await update.effective_message.reply_text("⏳ چند ثانیه بعد دوباره تلاش کن.")
     rows = get_message_leaderboard(chat_id, limit=10)
 
     if not rows:
