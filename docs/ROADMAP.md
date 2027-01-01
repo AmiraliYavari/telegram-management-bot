@@ -8,16 +8,16 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 
 - [x] Create an isolated v2 development branch.
 - [ ] Document architecture, security baseline, and release plan.
-- [ ] Add CI, linting, formatting, and automated tests.
+- [x] Add a GitHub Actions CI workflow for Python 3.11/3.12, Ruff, and pytest (execution still pending).
 - [ ] Establish configuration validation and structured logging.
 - [ ] Add application lifecycle and dependency wiring.
 
 ## Phase 1 — Reliability and security
 
 - [ ] Integrate the pending Telegram timeout/admin-cache fixes.
-- [ ] Centralize authorization and permission scopes.
+- [x] Centralize authorization and permission scopes (Telegram-admin checks fail closed).
 - [ ] Add command/callback rate limiting and abuse controls.
-- [ ] Add structured audit logging and safe error handling.
+- [x] Add SQLite-backed audit events and safe permission-denial handling (action-result auditing remains to do).
 - [ ] Add health checks and graceful shutdown.
 - [ ] Add security tests for privilege escalation and malformed input.
 
@@ -34,7 +34,7 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 - [ ] Moderation policies: warnings, mute, ban, unban, anti-spam, anti-flood, link/domain rules.
 - [ ] Configurable welcome/goodbye messages and group settings.
 - [ ] Scheduled open/close and moderation actions.
-- [ ] Admin roles, permission matrix, and audit history.
+- [x] Add group-scoped custom roles, permission assignment, role commands, and audit history (SQLite implementation).
 - [ ] Multi-language Persian/English interface.
 
 ## Phase 4 — Engagement and fun
