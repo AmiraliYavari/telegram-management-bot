@@ -13,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from core.persistence import engine, ensure_schema, ping
+from core.persistence import engine, ping
 from core.cache import Cache
 
 load_dotenv()
@@ -68,7 +68,9 @@ def _require_token(credentials: HTTPAuthorizationCredentials | None = Security(_
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    ensure_schema()
+    # Schema upgrades are an explicit Alembic deployment step; never mutate
+    # production schemas implicitly during ASGI startup.
+    ping()
     yield
 
 
