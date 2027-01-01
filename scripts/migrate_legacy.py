@@ -8,10 +8,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, create_engine, func, select, text
+from sqlalchemy import BigInteger, Integer, MetaData, create_engine, func, select, text
 from sqlalchemy.engine import make_url
 
 load_dotenv()
+
+_ID_COLUMNS = {"chat_id", "user_id", "actor_id", "target_user_id", "granted_by"}
+_LARGE_VALUE_COLUMNS = {"balance", "amount", "total_price", "reward", "xp", "price"}
+
+
+def widen_postgresql_integer_columns(metadata: MetaData) -> None:
+    """Promote Telegram IDs and accumulated values to PostgreSQL BIGINT."""
+    for table in metadata.tables.values():
+        for column in table.columns:
+            should_widen = column.name in _ID_COLUMNS | _LARGE_VALUE_COLUMNS
+            if should_widen and isinstance(column.type, Integer) and not isinstance(column.type, BigInteger):
+                column.type = BigInteger()
 
 
 def _backup_sqlite(source_path: Path) -> Path:
@@ -79,6 +91,8 @@ def main() -> int:
         for source_table in source_tables:
             if source_table.name not in existing_names:
                 source_table.to_metadata(target_metadata)
+        if target.dialect.name == "postgresql":
+            widen_postgresql_integer_columns(target_metadata)
 
         with target.begin() as target_connection, source.connect() as source_connection:
             target_metadata.create_all(target_connection)
