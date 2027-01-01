@@ -6,7 +6,7 @@ Main entry point
 import logging
 from telegram.ext import (
     ApplicationBuilder, CommandHandler, MessageHandler,
-    ChatMemberHandler, filters
+    ChatMemberHandler, AIORateLimiter, filters
 )
 from handlers.welcome import welcome_new_member
 from handlers.moderation import (
@@ -37,6 +37,7 @@ def main():
     builder = (
         ApplicationBuilder()
         .token(BOT_TOKEN)
+        .rate_limiter(AIORateLimiter(overall_max_rate=25, group_max_rate=18))
         .connect_timeout(API_CONNECT_TIMEOUT_SEC)
         .read_timeout(API_READ_TIMEOUT_SEC)
         .write_timeout(API_WRITE_TIMEOUT_SEC)
