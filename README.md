@@ -142,6 +142,20 @@ The following commands are available for group administration and member interac
 | `/setwelcome` | Set a custom welcome message. | `/setwelcome Hello {name}!` |
 | `/setwelcome reset` | Restore the default welcome message. | `/setwelcome reset` |
 
+### Roles and Audit (v2 development branch)
+
+| Command | Description | Usage |
+|---|---|---|
+| `/role create <name>` | Create a group-scoped role. | `/role create moderator` |
+| `/role grant <name>` | Assign a role to the replied-to member. | Reply + `/role grant moderator` |
+| `/role revoke <name>` | Remove a role from the replied-to member. | Reply + `/role revoke moderator` |
+| `/role permissions <name> <list>` | Set comma-separated permissions. | `/role permissions moderator moderation.warn,group.stats` |
+| `/role show <name>` | Show role permissions. | `/role show moderator` |
+| `/role list` | List roles in this group. | `/role list` |
+| `/audit [1-30]` | Show recent administrative audit events. | `/audit 10` |
+
+Role creation, assignment, revocation, permission changes, and audit inspection are restricted to verified Telegram administrators. Custom roles cannot manage roles.
+
 ### XP and Ranking System
 
 | Command | Description | Usage |
