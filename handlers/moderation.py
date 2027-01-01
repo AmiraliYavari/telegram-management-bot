@@ -10,7 +10,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from utils.database import (
-    add_warning, clear_warnings, count_warnings,
+    add_warning, clear_warnings,
     log_message, recent_message_count
 )
 from utils.authorization import authorize
