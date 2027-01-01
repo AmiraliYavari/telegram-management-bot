@@ -2,7 +2,7 @@
 Welcome new members with a friendly message.
 """
 
-from telegram import Update, ChatMemberUpdated
+from html import escape\n\nfrom telegram import Update, ChatMemberUpdated
 from telegram.ext import ContextTypes
 from telegram.constants import ChatMemberStatus
 
@@ -31,11 +31,11 @@ async def welcome_new_member(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
         custom = get_welcome_message(chat.id)
         if custom:
-            text = custom.format(name=user.first_name, chat_title=chat.title)
+            text = custom.format(name=escape(user.first_name), chat_title=escape(chat.title or ""))
         else:
             text = t(
                 chat.id, "welcome_default",
-                mention=user.mention_html(), chat_title=chat.title
+                mention=user.mention_html(), chat_title=escape(chat.title or "")
             )
 
         await context.bot.send_message(chat_id=chat.id, text=text, parse_mode="HTML")
