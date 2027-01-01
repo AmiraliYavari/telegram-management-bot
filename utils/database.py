@@ -76,6 +76,10 @@ def init_db():
                 PRIMARY KEY(chat_id, user_id, role_id),
                 FOREIGN KEY(role_id) REFERENCES access_roles(id) ON DELETE CASCADE
             );
+            CREATE INDEX IF NOT EXISTS idx_messages_chat_sent ON messages_log(chat_id, sent_at);
+            CREATE INDEX IF NOT EXISTS idx_warnings_chat_user ON warnings(chat_id, user_id);
+            CREATE INDEX IF NOT EXISTS idx_user_xp_chat_xp ON user_xp(chat_id, xp DESC);
+
             CREATE TABLE IF NOT EXISTS audit_events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 chat_id INTEGER NOT NULL,
@@ -349,8 +353,8 @@ def assign_access_role(chat_id: int, user_id: int, role_id: int, granted_by: int
     with _conn() as con:
         con.execute(
             """INSERT OR IGNORE INTO user_roles (chat_id, user_id, role_id, granted_by)
-               VALUES (?, ?, ?, ?)""",
-            (chat_id, user_id, role_id, granted_by),
+               SELECT ?, ?, id, ? FROM access_roles WHERE id=? AND chat_id=?""",
+            (chat_id, user_id, granted_by, role_id, chat_id),
         )
 
 
@@ -396,3 +400,31 @@ def get_recent_audit_events(chat_id: int, limit: int = 50) -> list[sqlite3.Row]:
                ORDER BY id DESC LIMIT ?""",
             (chat_id, safe_limit),
         ).fetchall()
+
+
+def get_access_role(chat_id: int, name: str):
+    normalized = name.strip().lower()
+    with _conn() as con:
+        return con.execute(
+            "SELECT id, name FROM access_roles WHERE chat_id=? AND name=?",
+            (chat_id, normalized),
+        ).fetchone()
+
+
+def list_access_roles(chat_id: int) -> list[sqlite3.Row]:
+    with _conn() as con:
+        return con.execute(
+            "SELECT id, name FROM access_roles WHERE chat_id=? ORDER BY name",
+            (chat_id,),
+        ).fetchall()
+
+
+def get_role_permissions(chat_id: int, role_name: str) -> list[str]:
+    with _conn() as con:
+        rows = con.execute(
+            """SELECT rp.permission FROM role_permissions rp
+               JOIN access_roles ar ON ar.id=rp.role_id
+               WHERE ar.chat_id=? AND ar.name=? ORDER BY rp.permission""",
+            (chat_id, role_name.strip().lower()),
+        ).fetchall()
+    return [row["permission"] for row in rows]
