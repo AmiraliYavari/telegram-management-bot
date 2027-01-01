@@ -19,15 +19,13 @@ from handlers.language import cmd_setlang, cmd_setwelcome
 from handlers.economy import track_xp, cmd_rank, cmd_top
 from utils.database import init_db
 from config import (
-    BOT_TOKEN, PROXY_URL,
+    BOT_TOKEN, PROXY_URL, LOG_LEVEL,
     API_CONNECT_TIMEOUT_SEC, API_READ_TIMEOUT_SEC,
     API_WRITE_TIMEOUT_SEC, API_POOL_TIMEOUT_SEC,
 )
+from core.logging import configure_logging
 
-logging.basicConfig(
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    level=logging.INFO
-)
+configure_logging(LOG_LEVEL)
 logger = logging.getLogger(__name__)
 
 
