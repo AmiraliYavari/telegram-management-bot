@@ -16,7 +16,7 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 
 - [ ] Integrate the pending Telegram timeout/admin-cache fixes.
 - [x] Centralize authorization and permission scopes (Telegram-admin checks fail closed).
-- [ ] Add command/callback rate limiting and abuse controls.
+- [x] Add process-local action quotas and Telegram API rate limiting (distributed Redis limits and callback-specific policies remain pending).
 - [x] Add SQLite-backed audit events and safe permission-denial handling (action-result auditing remains to do).
 - [ ] Add health checks and graceful shutdown.
 - [ ] Add security tests for privilege escalation and malformed input.
@@ -41,7 +41,7 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 
 - [x] Preserve and integrate XP, levels, ranks, and leaderboards (profiles remain pending).
 - [ ] Daily/weekly quests and achievements.
-- [x] Add SQLite wallets, daily reward claims, atomic peer transfers, and append-only ledger triggers (shop/inventory remain pending).
+- [x] Add SQLite wallets, UTC daily reward claims, atomic peer transfers, bounded amounts, and append-only ledger triggers (shop/inventory remain pending).
 - [ ] Shop, inventory, rewards, and safe peer transfers.
 - [ ] Mini-games: quiz, word guessing, trivia, polls, competitions.
 - [ ] Anti-farming rules and configurable reward limits.
