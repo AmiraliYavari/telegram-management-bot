@@ -4,6 +4,7 @@ Moderation commands: warn, unwarn, ban, unban, mute, unmute
 """
 
 import re
+from html import escape
 from datetime import datetime, timedelta
 
 from telegram import Update
@@ -28,14 +29,17 @@ async def cmd_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not uid:
         return await update.message.reply_text("❓ کاربری مشخص نشده. روی پیامش ریپلای کن.")
 
-    reason = " ".join(context.args[1:]) if len(context.args) > 1 else "—"
+    reason_args = context.args if update.effective_message.reply_to_message else context.args[1:]
+    reason = " ".join(reason_args).strip() or "—"
+    safe_name = escape(name or str(uid))
+    safe_reason = escape(reason)
     total = add_warning(update.effective_chat.id, uid, reason)
 
     if total >= WARN_LIMIT:
         await context.bot.ban_chat_member(update.effective_chat.id, uid)
         clear_warnings(update.effective_chat.id, uid)
         await update.message.reply_text(
-            f"🚫 <b>{name}</b> بعد از {total} اخطار از گروه بن شد.",
+            f"🚫 <b>{safe_name}</b> بعد از {total} اخطار از گروه بن شد.",
             parse_mode="HTML"
         )
     else:
@@ -52,7 +56,7 @@ async def cmd_unwarn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not uid:
         return await update.message.reply_text("❓ کاربری مشخص نشده.")
     clear_warnings(update.effective_chat.id, uid)
-    await update.message.reply_text(f"✅ همه اخطارهای <b>{name}</b> پاک شد.", parse_mode="HTML")
+    await update.message.reply_text(f"✅ همه اخطارهای <b>{escape(name or str(uid))}</b> پاک شد.", parse_mode="HTML")
 
 
 async def cmd_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -62,7 +66,7 @@ async def cmd_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not uid:
         return await update.message.reply_text("❓ کاربری مشخص نشده.")
     await context.bot.ban_chat_member(update.effective_chat.id, uid)
-    await update.message.reply_text(f"🚫 <b>{name}</b> بن شد.", parse_mode="HTML")
+    await update.message.reply_text(f"🚫 <b>{escape(name or str(uid))}</b> بن شد.", parse_mode="HTML")
 
 
 async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -87,6 +91,9 @@ async def cmd_mute(update: Update, context: ContextTypes.DEFAULT_TYPE):
     match = re.match(r"^(\d+)([mh])$", duration_arg)
     if match:
         amount, unit = int(match.group(1)), match.group(2)
+        max_amount = 10080 if unit == "m" else 168
+        if not 1 <= amount <= max_amount:
+            return await update.message.reply_text("مدت میوت باید مثبت و حداکثر یک هفته باشد.")
         delta = timedelta(minutes=amount) if unit == "m" else timedelta(hours=amount)
         until = datetime.utcnow() + delta
 
@@ -94,7 +101,7 @@ async def cmd_mute(update: Update, context: ContextTypes.DEFAULT_TYPE):
         update.effective_chat.id, uid, MUTE_PERMISSIONS, until_date=until
     )
     duration_text = f" به مدت {duration_arg}" if until else ""
-    await update.message.reply_text(f"🔇 <b>{name}</b>{duration_text} میوت شد.", parse_mode="HTML")
+    await update.message.reply_text(f"🔇 <b>{escape(name or str(uid))}</b>{duration_text} میوت شد.", parse_mode="HTML")
 
 
 async def cmd_unmute(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -104,7 +111,7 @@ async def cmd_unmute(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not uid:
         return await update.message.reply_text("❓ کاربری مشخص نشده.")
     await context.bot.restrict_chat_member(update.effective_chat.id, uid, FULL_PERMISSIONS)
-    await update.message.reply_text(f"🔊 <b>{name}</b> آنمیوت شد.", parse_mode="HTML")
+    await update.message.reply_text(f"🔊 <b>{escape(name or str(uid))}</b> آنمیوت شد.", parse_mode="HTML")
 
 
 async def filter_links_and_spam(update: Update, context: ContextTypes.DEFAULT_TYPE):
