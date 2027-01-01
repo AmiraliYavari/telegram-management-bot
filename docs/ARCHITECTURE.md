@@ -86,3 +86,10 @@ Docker Compose is the recommended production deployment path. Windows local deve
 ## Delivery phases
 
 See [ROADMAP.md](ROADMAP.md). A feature is not considered complete until it has tests, documentation, authorization checks, and migration coverage where applicable.
+
+
+## Current implementation status
+
+The target architecture above describes the intended 2.0 direction. The current branch implements the Telegram runtime against the legacy SQLite query layer. SQLAlchemy/Alembic own the dashboard service tables; the migration utility can copy legacy data to an SQLAlchemy/PostgreSQL target, but the Telegram handlers have not been migrated to dialect-aware repositories. This distinction is a release blocker, not merely a configuration choice.
+
+The operations dashboard is read-only and uses one shared Bearer token. It does not yet implement per-user identity, per-group authorization, or moderation/configuration mutations. Redis is currently a cache backend with an in-process fallback; action quotas remain process-local. Plugin registration is allowlist-based, but no third-party plugin bundle is shipped. Game round state is in memory; only rewards and economy state survive a restart.
