@@ -176,6 +176,22 @@ Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts
 
 Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts, and are recorded in an append-only SQLite ledger. These are virtual game points, not money.
 
+### Engagement, Mini-Games and Shop (v2)
+
+| Command | Description |
+|---|---|
+| `/quiz` | Start a multiple-choice quiz. |
+| `/answer 1` | Submit an answer to the active quiz. |
+| `/word start` | Start a word-guessing round. |
+| `/word guess a` | Guess one letter. |
+| `/quest` | Check and claim the daily 20-message quest (50 coins). |
+| `/achievements` | View unlocked achievements. |
+| `/shop` | Browse the cosmetic item catalog. |
+| `/buy badge_bronze 1` | Buy an item. |
+| `/inventory` | View your purchased items. |
+
+Game rounds are stored in process memory and expire; an application restart clears active games. Game and quest reward records are persisted and idempotent.
+
 ### XP and Ranking System
 
 | Command | Description | Usage |
