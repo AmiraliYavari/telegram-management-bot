@@ -46,3 +46,27 @@ def test_postgresql_migration_widens_telegram_ids_and_large_balances():
     assert isinstance(table.c.balance.type, BigInteger)
     assert isinstance(table.c.id.type, Integer)
     assert not isinstance(table.c.id.type, BigInteger)
+
+
+def test_alembic_runs_after_legacy_bot_initializes_shared_tables(tmp_path, monkeypatch):
+    import os
+
+    os.environ.setdefault("BOT_TOKEN", "123456:abcdefghijklmnopqrstuvwxyzABCDE")
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+    from utils import database
+
+    db_path = tmp_path / "bot.sqlite3"
+    monkeypatch.setattr(database, "DB_PATH", str(db_path))
+    database.init_db()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path.as_posix()}")
+
+    config = Config("alembic.ini")
+    command.upgrade(config, "head")
+
+    engine = __import__("sqlalchemy").create_engine(f"sqlite:///{db_path.as_posix()}")
+    names = set(inspect(engine).get_table_names())
+    assert {"group_settings", "audit_events", "user_xp", "wallets"} <= names
+    assert {"dashboard_groups", "dashboard_api_sessions", "alembic_version"} <= names
+    engine.dispose()
