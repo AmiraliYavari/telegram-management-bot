@@ -46,7 +46,7 @@ wallets = Table(
     "wallets", metadata,
     Column("chat_id", BigInteger, primary_key=True),
     Column("user_id", BigInteger, primary_key=True),
-    Column("balance", Integer, nullable=False, default=0),
+    Column("balance", BigInteger, nullable=False, server_default="0"),
 )
 
 
