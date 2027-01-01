@@ -175,6 +175,32 @@ def init_db():
                 outcome TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TRIGGER IF NOT EXISTS audit_events_no_update
+                BEFORE UPDATE ON audit_events
+                BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS audit_events_no_delete
+                BEFORE DELETE ON audit_events
+                BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS shop_transactions_no_update
+                BEFORE UPDATE ON shop_transactions
+                BEGIN SELECT RAISE(ABORT, 'shop ledger is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS shop_transactions_no_delete
+                BEFORE DELETE ON shop_transactions
+                BEGIN SELECT RAISE(ABORT, 'shop ledger is append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS quest_claims_no_update
+                BEFORE UPDATE ON quest_claims
+                BEGIN SELECT RAISE(ABORT, 'quest claims are append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS quest_claims_no_delete
+                BEFORE DELETE ON quest_claims
+                BEGIN SELECT RAISE(ABORT, 'quest claims are append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS game_rewards_no_update
+                BEFORE UPDATE ON game_rewards
+                BEGIN SELECT RAISE(ABORT, 'game rewards are append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS game_rewards_no_delete
+                BEFORE DELETE ON game_rewards
+                BEGIN SELECT RAISE(ABORT, 'game rewards are append-only'); END;
+
         """)
 
         con.executemany(
