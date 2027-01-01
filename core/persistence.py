@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, Table, Column, BigInteger, Integer, String, DateTime, Text, create_engine, text, func
+from sqlalchemy import MetaData, Table, Column, BigInteger, Integer, String, DateTime, Text, create_engine, text, func, Index
 from sqlalchemy.engine import Engine
 
 load_dotenv()
@@ -65,6 +65,7 @@ dashboard_api_sessions = Table(
     Column("expires_at", DateTime(timezone=True), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+Index("ix_dashboard_sessions_expiry", dashboard_api_sessions.c.expires_at)
 
 def build_database_url() -> str:
     explicit = os.getenv("DATABASE_URL", "").strip()
