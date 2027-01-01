@@ -7,9 +7,9 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 ## Phase 0 — Foundation
 
 - [x] Create an isolated v2 development branch.
-- [ ] Document architecture, security baseline, and release plan.
+- [x] Document architecture, security baseline, and release plan.
 - [x] Add a GitHub Actions CI workflow for Python 3.11/3.12, Ruff, and pytest (execution still pending).
-- [ ] Establish configuration validation and structured logging.
+- [x] Establish validated environment configuration and best-effort secret redaction in logs.
 - [ ] Add application lifecycle and dependency wiring.
 
 ## Phase 1 — Reliability and security
@@ -39,7 +39,7 @@ Deliver a secure, modular, multi-group Telegram community platform with a Telegr
 
 ## Phase 4 — Engagement and fun
 
-- [ ] User profiles, XP, levels, ranks, and leaderboards.
+- [x] Preserve and integrate XP, levels, ranks, and leaderboards (profiles remain pending).
 - [ ] Daily/weekly quests and achievements.
 - [x] Add SQLite wallets, daily reward claims, atomic peer transfers, and append-only ledger triggers (shop/inventory remain pending).
 - [ ] Shop, inventory, rewards, and safe peer transfers.
