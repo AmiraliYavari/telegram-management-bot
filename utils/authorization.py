@@ -6,6 +6,7 @@ from telegram.ext import ContextTypes
 
 from utils.helpers import is_admin
 from utils.database import user_has_permission, write_audit_event
+from utils.rate_limit import allow_action
 
 
 async def has_permission(
@@ -41,6 +42,10 @@ async def authorize(
 ) -> bool:
     """Check permission, audit the decision, and send a safe denial message."""
     chat, user, message = update.effective_chat, update.effective_user, update.effective_message
+    if chat and user and not allow_action(context, chat.id, user.id, permission, limit=6, window_seconds=10):
+        if message:
+            await message.reply_text("⏳ تعداد درخواست‌ها زیاد است؛ چند لحظه بعد دوباره تلاش کن.")
+        return False
     allowed = await has_permission(update, context, permission)
     if chat and user and audit_action:
         write_audit_event(
