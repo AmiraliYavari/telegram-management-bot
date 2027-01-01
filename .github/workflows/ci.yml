@@ -24,7 +24,7 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
       - name: Lint
-        run: ruff check core handlers/roles.py utils/database.py bot.py tests/test_roles.py
+        run: ruff check core handlers/roles.py handlers/economy.py utils/database.py bot.py tests
       - name: Test
         env:
           BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE"
