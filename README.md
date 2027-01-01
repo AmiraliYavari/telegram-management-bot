@@ -58,8 +58,8 @@ Built with Python and powered by the `python-telegram-bot` framework, the projec
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/telegram-admin-bot.git
-cd telegram-admin-bot
+git clone --branch feature/v2.0.0-foundation https://github.com/AmiraliYavari/telegram-management-bot.git
+cd telegram-management-bot
 ```
 
 ### 2. Create a Virtual Environment
@@ -278,6 +278,8 @@ telegram-admin-bot/
     ├── i18n.py
     └── helpers.py
 ```
+
+See [docs/OPERATIONS.md](docs/OPERATIONS.md) for backup, restore, dashboard security, and database migration procedures.
 
 ## Development
 
