@@ -25,3 +25,24 @@ def test_legacy_migration_copies_rows_and_creates_backup(tmp_path, monkeypatch):
     with sqlite3.connect(target) as connection:
         assert connection.execute("SELECT value FROM sample").fetchone()[0] == "kept"
     assert list(tmp_path.glob("legacy.backup-*.sqlite3"))
+
+
+def test_postgresql_migration_widens_telegram_ids_and_large_balances():
+    from sqlalchemy import BigInteger, Column, Integer, MetaData, Table
+    from scripts.migrate_legacy import widen_postgresql_integer_columns
+
+    metadata = MetaData()
+    table = Table(
+        "sample",
+        metadata,
+        Column("chat_id", Integer),
+        Column("user_id", Integer),
+        Column("balance", Integer),
+        Column("id", Integer, primary_key=True),
+    )
+    widen_postgresql_integer_columns(metadata)
+    assert isinstance(table.c.chat_id.type, BigInteger)
+    assert isinstance(table.c.user_id.type, BigInteger)
+    assert isinstance(table.c.balance.type, BigInteger)
+    assert isinstance(table.c.id.type, Integer)
+    assert not isinstance(table.c.id.type, BigInteger)
