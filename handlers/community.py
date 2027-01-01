@@ -19,6 +19,8 @@ from utils.rate_limit import allow_action
 
 
 async def cmd_shop(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not allow_action(context, update.effective_chat.id, update.effective_user.id, "economy.shop", limit=5, window_seconds=15):
+        return await update.effective_message.reply_text("⏳ چند ثانیه بعد دوباره تلاش کن.")
     rows = get_shop_items()
     if not rows:
         return await update.effective_message.reply_text("فروشگاه فعلاً خالی است.")
@@ -53,6 +55,8 @@ async def cmd_buy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def cmd_inventory(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not allow_action(context, update.effective_chat.id, update.effective_user.id, "economy.inventory", limit=5, window_seconds=15):
+        return await update.effective_message.reply_text("⏳ چند ثانیه بعد دوباره تلاش کن.")
     rows = get_inventory(update.effective_chat.id, update.effective_user.id)
     if not rows:
         return await update.effective_message.reply_text("کوله‌پشتی شما خالی است.")
@@ -81,6 +85,8 @@ async def cmd_quest(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def cmd_achievements(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id, user_id = update.effective_chat.id, update.effective_user.id
+    if not allow_action(context, chat_id, user_id, "engagement.achievements", limit=5, window_seconds=15):
+        return await update.effective_message.reply_text("⏳ چند ثانیه بعد دوباره تلاش کن.")
     refresh_user_achievements(chat_id, user_id)
     rows = get_user_achievements(chat_id, user_id)
     if not rows:
