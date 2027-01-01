@@ -16,7 +16,7 @@ from handlers.moderation import (
 from handlers.stats import cmd_stats
 from handlers.schedule import cmd_open, cmd_close, cmd_schedule
 from handlers.language import cmd_setlang, cmd_setwelcome
-from handlers.economy import track_xp, cmd_rank, cmd_top
+from handlers.economy import track_xp, cmd_rank, cmd_top, cmd_wallet, cmd_daily, cmd_pay
 from handlers.roles import cmd_role, cmd_audit
 from utils.database import init_db
 from config import (
@@ -72,7 +72,7 @@ def main():
     app.add_handler(CommandHandler("setwelcome", cmd_setwelcome))
 
     app.add_handler(CommandHandler("rank", cmd_rank))
-    app.add_handler(CommandHandler("top", cmd_top))
+    app.add_handler(CommandHandler("top", cmd_top))\n    app.add_handler(CommandHandler("wallet", cmd_wallet))\n    app.add_handler(CommandHandler("daily", cmd_daily))\n    app.add_handler(CommandHandler("pay", cmd_pay))
 
     app.add_handler(CommandHandler("role", cmd_role))
     app.add_handler(CommandHandler("audit", cmd_audit))
