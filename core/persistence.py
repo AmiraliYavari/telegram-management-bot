@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, Table, Column, BigInteger, Integer, String, DateTime, Text, create_engine, text
+from sqlalchemy import MetaData, Table, Column, BigInteger, Integer, String, DateTime, Text, create_engine, text, func
 from sqlalchemy.engine import Engine
 
 load_dotenv()
@@ -49,6 +49,22 @@ wallets = Table(
     Column("balance", BigInteger, nullable=False, server_default="0"),
 )
 
+
+
+dashboard_groups = Table(
+    "dashboard_groups", metadata,
+    Column("chat_id", BigInteger, primary_key=True),
+    Column("title", String(255), nullable=False, server_default=""),
+    Column("language", String(8), nullable=False, server_default="fa"),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+dashboard_api_sessions = Table(
+    "dashboard_api_sessions", metadata,
+    Column("id", String(64), primary_key=True),
+    Column("subject", String(128), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
 
 def build_database_url() -> str:
     explicit = os.getenv("DATABASE_URL", "").strip()
