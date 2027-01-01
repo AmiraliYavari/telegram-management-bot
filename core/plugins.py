@@ -37,9 +37,17 @@ class PluginRegistry:
         return tuple(self._plugins[name] for name in sorted(self._plugins))
 
     def start(self, application: Any) -> None:
-        for plugin in self.list():
-            if plugin.setup:
-                plugin.setup(application)
+        started: list[Plugin] = []
+        try:
+            for plugin in self.list():
+                if plugin.setup:
+                    plugin.setup(application)
+                started.append(plugin)
+        except Exception:
+            for plugin in reversed(started):
+                if plugin.shutdown:
+                    plugin.shutdown()
+            raise
 
     def stop(self) -> None:
         for plugin in reversed(self.list()):
