@@ -18,6 +18,8 @@ from handlers.schedule import cmd_open, cmd_close, cmd_schedule
 from handlers.language import cmd_setlang, cmd_setwelcome
 from handlers.economy import track_xp, cmd_rank, cmd_top, cmd_wallet, cmd_daily, cmd_pay
 from handlers.roles import cmd_role, cmd_audit
+from handlers.community import cmd_shop, cmd_buy, cmd_inventory, cmd_quest, cmd_achievements
+from handlers.games import cmd_quiz, cmd_answer, cmd_word
 from utils.database import init_db
 from config import (
     BOT_TOKEN, PROXY_URL, LOG_LEVEL,
@@ -80,6 +82,16 @@ def main():
 
     app.add_handler(CommandHandler("role", cmd_role))
     app.add_handler(CommandHandler("audit", cmd_audit))
+
+    app.add_handler(CommandHandler("shop", cmd_shop))
+    app.add_handler(CommandHandler("buy", cmd_buy))
+    app.add_handler(CommandHandler("inventory", cmd_inventory))
+    app.add_handler(CommandHandler("quest", cmd_quest))
+    app.add_handler(CommandHandler("achievements", cmd_achievements))
+
+    app.add_handler(CommandHandler("quiz", cmd_quiz))
+    app.add_handler(CommandHandler("answer", cmd_answer))
+    app.add_handler(CommandHandler("word", cmd_word))
 
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, filter_links_and_spam))
     app.add_handler(
