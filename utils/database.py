@@ -753,7 +753,6 @@ def award_game_reward(game_id: str, chat_id: int, user_id: int, reward: int = 30
 
 
 def refresh_user_achievements(chat_id: int, user_id: int) -> list[sqlite3.Row]:
-    messages = get_activity_quest_progress(chat_id, user_id)
     # Lifetime count is used for message achievements, not the rolling quest window.
     with _conn() as con:
         lifetime = con.execute(
