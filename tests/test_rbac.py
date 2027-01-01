@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ.setdefault("BOT_TOKEN", "123456:abcdefghijklmnopqrstuvwxyzABCDE")
 
 import utils.database as database
 
