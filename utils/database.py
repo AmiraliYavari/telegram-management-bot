@@ -55,6 +55,30 @@ def init_db():
                 PRIMARY KEY (chat_id, user_id)
             );
 
+            CREATE TABLE IF NOT EXISTS wallets (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                balance INTEGER NOT NULL DEFAULT 0 CHECK(balance >= 0),
+                PRIMARY KEY(chat_id, user_id)
+            );
+            CREATE TABLE IF NOT EXISTS daily_claims (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                claim_date TEXT NOT NULL,
+                PRIMARY KEY(chat_id, user_id, claim_date)
+            );
+            CREATE TABLE IF NOT EXISTS wallet_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                actor_id INTEGER NOT NULL,
+                target_user_id INTEGER NOT NULL,
+                amount INTEGER NOT NULL CHECK(amount > 0),
+                kind TEXT NOT NULL CHECK(kind IN ('daily', 'transfer')),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_wallet_tx_chat_created
+                ON wallet_transactions(chat_id, created_at DESC);
+
             CREATE TABLE IF NOT EXISTS access_roles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 chat_id INTEGER NOT NULL,
@@ -428,3 +452,93 @@ def get_role_permissions(chat_id: int, role_name: str) -> list[str]:
             (chat_id, role_name.strip().lower()),
         ).fetchall()
     return [row["permission"] for row in rows]
+
+
+# ── Virtual wallet and append-only transaction ledger ─────────────────────────
+
+def get_wallet_balance(chat_id: int, user_id: int) -> int:
+    with _conn() as con:
+        row = con.execute(
+            "SELECT balance FROM wallets WHERE chat_id=? AND user_id=?",
+            (chat_id, user_id),
+        ).fetchone()
+    return int(row["balance"]) if row else 0
+
+
+def claim_daily_reward(chat_id: int, user_id: int, amount: int = 100) -> bool:
+    if amount <= 0:
+        raise ValueError("Reward amount must be positive.")
+    with _conn() as con:
+        con.execute("BEGIN IMMEDIATE")
+        today = con.execute("SELECT date('now') AS today").fetchone()["today"]
+        claimed = con.execute(
+            "INSERT OR IGNORE INTO daily_claims (chat_id, user_id, claim_date) VALUES (?, ?, ?)",
+            (chat_id, user_id, today),
+        )
+        if claimed.rowcount != 1:
+            return False
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, user_id),
+        )
+        con.execute(
+            "UPDATE wallets SET balance=balance+? WHERE chat_id=? AND user_id=?",
+            (amount, chat_id, user_id),
+        )
+        con.execute(
+            """INSERT INTO wallet_transactions
+               (chat_id, actor_id, target_user_id, amount, kind)
+               VALUES (?, ?, ?, ?, 'daily')""",
+            (chat_id, user_id, user_id, amount),
+        )
+    return True
+
+
+def transfer_coins(chat_id: int, sender_id: int, recipient_id: int, amount: int) -> bool:
+    if amount <= 0:
+        raise ValueError("Transfer amount must be positive.")
+    if sender_id == recipient_id:
+        raise ValueError("Cannot transfer coins to yourself.")
+    with _conn() as con:
+        con.execute("BEGIN IMMEDIATE")
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, sender_id),
+        )
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, recipient_id),
+        )
+        sender = con.execute(
+            "SELECT balance FROM wallets WHERE chat_id=? AND user_id=?",
+            (chat_id, sender_id),
+        ).fetchone()
+        if int(sender["balance"]) < amount:
+            return False
+        con.execute(
+            "UPDATE wallets SET balance=balance-? WHERE chat_id=? AND user_id=?",
+            (amount, chat_id, sender_id),
+        )
+        con.execute(
+            "UPDATE wallets SET balance=balance+? WHERE chat_id=? AND user_id=?",
+            (amount, chat_id, recipient_id),
+        )
+        con.execute(
+            """INSERT INTO wallet_transactions
+               (chat_id, actor_id, target_user_id, amount, kind)
+               VALUES (?, ?, ?, ?, 'transfer')""",
+            (chat_id, sender_id, recipient_id, amount),
+        )
+    return True
+
+
+def get_wallet_transactions(chat_id: int, user_id: int, limit: int = 10) -> list[sqlite3.Row]:
+    safe_limit = max(1, min(int(limit), 50))
+    with _conn() as con:
+        return con.execute(
+            """SELECT actor_id, target_user_id, amount, kind, created_at
+               FROM wallet_transactions
+               WHERE chat_id=? AND (actor_id=? OR target_user_id=?)
+               ORDER BY id DESC LIMIT ?""",
+            (chat_id, user_id, user_id, safe_limit),
+        ).fetchall()
