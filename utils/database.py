@@ -478,8 +478,8 @@ def get_wallet_balance(chat_id: int, user_id: int) -> int:
 
 
 def claim_daily_reward(chat_id: int, user_id: int, amount: int = 100) -> bool:
-    if amount <= 0:
-        raise ValueError("Reward amount must be positive.")
+    if not 1 <= amount <= 1_000_000_000:
+        raise ValueError("Reward amount must be between 1 and 1,000,000,000.")
     with _conn() as con:
         con.execute("BEGIN IMMEDIATE")
         today = con.execute("SELECT date('now') AS today").fetchone()["today"]
@@ -507,8 +507,8 @@ def claim_daily_reward(chat_id: int, user_id: int, amount: int = 100) -> bool:
 
 
 def transfer_coins(chat_id: int, sender_id: int, recipient_id: int, amount: int) -> bool:
-    if amount <= 0:
-        raise ValueError("Transfer amount must be positive.")
+    if not 1 <= amount <= 1_000_000_000:
+        raise ValueError("Transfer amount must be between 1 and 1,000,000,000.")
     if sender_id == recipient_id:
         raise ValueError("Cannot transfer coins to yourself.")
     with _conn() as con:
