@@ -85,6 +85,63 @@ def init_db():
                 BEFORE DELETE ON wallet_transactions
                 BEGIN SELECT RAISE(ABORT, 'wallet ledger is append-only'); END;
 
+
+            CREATE TABLE IF NOT EXISTS shop_items (
+                item_code TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                price INTEGER NOT NULL CHECK(price > 0),
+                active INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS user_inventory (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                item_code TEXT NOT NULL,
+                quantity INTEGER NOT NULL CHECK(quantity > 0),
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(chat_id, user_id, item_code),
+                FOREIGN KEY(item_code) REFERENCES shop_items(item_code)
+            );
+            CREATE TABLE IF NOT EXISTS shop_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                item_code TEXT NOT NULL,
+                quantity INTEGER NOT NULL CHECK(quantity > 0),
+                total_price INTEGER NOT NULL CHECK(total_price > 0),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS quest_claims (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                quest_date TEXT NOT NULL,
+                reward INTEGER NOT NULL CHECK(reward > 0),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(chat_id, user_id, quest_date)
+            );
+            CREATE TABLE IF NOT EXISTS game_rewards (
+                game_id TEXT PRIMARY KEY,
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                reward INTEGER NOT NULL CHECK(reward > 0),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS achievement_catalog (
+                code TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                metric TEXT NOT NULL,
+                threshold INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS user_achievements (
+                chat_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                code TEXT NOT NULL,
+                unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(chat_id, user_id, code),
+                FOREIGN KEY(code) REFERENCES achievement_catalog(code)
+            );
+
             CREATE TABLE IF NOT EXISTS access_roles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 chat_id INTEGER NOT NULL,
@@ -119,6 +176,26 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
+
+        con.executemany(
+            """INSERT OR IGNORE INTO shop_items (item_code, title, description, price)
+               VALUES (?, ?, ?, ?)""",
+            [
+                ("badge_bronze", "Bronze Badge", "A cosmetic community badge.", 100),
+                ("badge_silver", "Silver Badge", "A cosmetic community badge.", 250),
+                ("badge_gold", "Gold Badge", "A cosmetic community badge.", 500),
+            ],
+        )
+        con.executemany(
+            """INSERT OR IGNORE INTO achievement_catalog
+               (code, title, description, metric, threshold) VALUES (?, ?, ?, ?, ?)""",
+            [
+                ("first_message", "First Steps", "Send your first message.", "messages", 1),
+                ("chatter_100", "Regular Chatter", "Send 100 messages.", "messages", 100),
+                ("chatter_1000", "Community Pillar", "Send 1,000 messages.", "messages", 1000),
+                ("level_5", "Rising Member", "Reach level 5.", "level", 5),
+            ],
+        )
 
         # Backward-compatible schema migrations.
         group_cols = {row["name"] for row in con.execute("PRAGMA table_info(group_settings)")}
@@ -547,4 +624,174 @@ def get_wallet_transactions(chat_id: int, user_id: int, limit: int = 10) -> list
                WHERE chat_id=? AND (actor_id=? OR target_user_id=?)
                ORDER BY id DESC LIMIT ?""",
             (chat_id, user_id, user_id, safe_limit),
+        ).fetchall()
+
+
+# ── Shop, daily quest, games and achievements ─────────────────────────────────
+
+def get_shop_items() -> list[sqlite3.Row]:
+    with _conn() as con:
+        return con.execute(
+            "SELECT item_code, title, description, price FROM shop_items WHERE active=1 ORDER BY price"
+        ).fetchall()
+
+
+def buy_shop_item(chat_id: int, user_id: int, item_code: str, quantity: int = 1) -> tuple[bool, str]:
+    if not 1 <= quantity <= 5:
+        raise ValueError("Quantity must be between 1 and 5.")
+    with _conn() as con:
+        con.execute("BEGIN IMMEDIATE")
+        item = con.execute(
+            "SELECT price FROM shop_items WHERE item_code=? AND active=1",
+            (item_code,),
+        ).fetchone()
+        if not item:
+            return False, "not_found"
+        total = int(item["price"]) * quantity
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, user_id),
+        )
+        balance = con.execute(
+            "SELECT balance FROM wallets WHERE chat_id=? AND user_id=?",
+            (chat_id, user_id),
+        ).fetchone()["balance"]
+        if int(balance) < total:
+            return False, "insufficient_funds"
+        con.execute(
+            "UPDATE wallets SET balance=balance-? WHERE chat_id=? AND user_id=?",
+            (total, chat_id, user_id),
+        )
+        con.execute(
+            """INSERT INTO user_inventory (chat_id, user_id, item_code, quantity)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(chat_id, user_id, item_code)
+               DO UPDATE SET quantity=quantity+excluded.quantity, updated_at=CURRENT_TIMESTAMP""",
+            (chat_id, user_id, item_code, quantity),
+        )
+        con.execute(
+            """INSERT INTO shop_transactions (chat_id, user_id, item_code, quantity, total_price)
+               VALUES (?, ?, ?, ?, ?)""",
+            (chat_id, user_id, item_code, quantity, total),
+        )
+    return True, "purchased"
+
+
+def get_inventory(chat_id: int, user_id: int) -> list[sqlite3.Row]:
+    with _conn() as con:
+        return con.execute(
+            """SELECT i.item_code, i.quantity, s.title
+               FROM user_inventory i JOIN shop_items s ON s.item_code=i.item_code
+               WHERE i.chat_id=? AND i.user_id=? AND i.quantity>0
+               ORDER BY s.price""",
+            (chat_id, user_id),
+        ).fetchall()
+
+
+def get_activity_quest_progress(chat_id: int, user_id: int) -> int:
+    with _conn() as con:
+        row = con.execute(
+            """SELECT COUNT(*) AS c FROM messages_log
+               WHERE chat_id=? AND user_id=?
+                 AND sent_at >= datetime('now', '-1 day')""",
+            (chat_id, user_id),
+        ).fetchone()
+    return int(row["c"])
+
+
+def claim_activity_quest(chat_id: int, user_id: int, required_messages: int = 20, reward: int = 50) -> str:
+    if not 1 <= required_messages <= 10000 or not 1 <= reward <= 1_000_000:
+        raise ValueError("Quest parameters are outside allowed bounds.")
+    with _conn() as con:
+        con.execute("BEGIN IMMEDIATE")
+        today = con.execute("SELECT date('now') AS today").fetchone()["today"]
+        row = con.execute(
+            """SELECT COUNT(*) AS c FROM messages_log
+               WHERE chat_id=? AND user_id=?
+                 AND sent_at >= datetime('now', '-1 day')""",
+            (chat_id, user_id),
+        ).fetchone()
+        if int(row["c"]) < required_messages:
+            return "incomplete"
+        claim = con.execute(
+            "INSERT OR IGNORE INTO quest_claims (chat_id, user_id, quest_date, reward) VALUES (?, ?, ?, ?)",
+            (chat_id, user_id, today, reward),
+        )
+        if claim.rowcount != 1:
+            return "already_claimed"
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, user_id),
+        )
+        con.execute(
+            "UPDATE wallets SET balance=balance+? WHERE chat_id=? AND user_id=?",
+            (reward, chat_id, user_id),
+        )
+    return "claimed"
+
+
+def award_game_reward(game_id: str, chat_id: int, user_id: int, reward: int = 30) -> bool:
+    if not game_id or len(game_id) > 80 or not 1 <= reward <= 1_000_000:
+        raise ValueError("Invalid game reward.")
+    with _conn() as con:
+        con.execute("BEGIN IMMEDIATE")
+        inserted = con.execute(
+            "INSERT OR IGNORE INTO game_rewards (game_id, chat_id, user_id, reward) VALUES (?, ?, ?, ?)",
+            (game_id, chat_id, user_id, reward),
+        )
+        if inserted.rowcount != 1:
+            return False
+        con.execute(
+            "INSERT OR IGNORE INTO wallets (chat_id, user_id, balance) VALUES (?, ?, 0)",
+            (chat_id, user_id),
+        )
+        con.execute(
+            "UPDATE wallets SET balance=balance+? WHERE chat_id=? AND user_id=?",
+            (reward, chat_id, user_id),
+        )
+    return True
+
+
+def refresh_user_achievements(chat_id: int, user_id: int) -> list[sqlite3.Row]:
+    messages = get_activity_quest_progress(chat_id, user_id)
+    # Lifetime count is used for message achievements, not the rolling quest window.
+    with _conn() as con:
+        lifetime = con.execute(
+            "SELECT COUNT(*) AS c FROM messages_log WHERE chat_id=? AND user_id=?",
+            (chat_id, user_id),
+        ).fetchone()["c"]
+        xp_row = con.execute(
+            "SELECT level FROM user_xp WHERE chat_id=? AND user_id=?",
+            (chat_id, user_id),
+        ).fetchone()
+        level = int(xp_row["level"]) if xp_row else 0
+        unlocked = []
+        for metric, value in (("messages", int(lifetime)), ("level", level)):
+            rows = con.execute(
+                "SELECT code FROM achievement_catalog WHERE metric=? AND threshold<=?",
+                (metric, value),
+            ).fetchall()
+            for row in rows:
+                cursor = con.execute(
+                    "INSERT OR IGNORE INTO user_achievements (chat_id, user_id, code) VALUES (?, ?, ?)",
+                    (chat_id, user_id, row["code"]),
+                )
+                if cursor.rowcount == 1:
+                    unlocked.append(row["code"])
+        if unlocked:
+            placeholders = ",".join("?" for _ in unlocked)
+            return con.execute(
+                f"SELECT code, title, description FROM achievement_catalog WHERE code IN ({placeholders}) ORDER BY code",
+                unlocked,
+            ).fetchall()
+    return []
+
+
+def get_user_achievements(chat_id: int, user_id: int) -> list[sqlite3.Row]:
+    with _conn() as con:
+        return con.execute(
+            """SELECT a.code, a.title, a.description, u.unlocked_at
+               FROM user_achievements u JOIN achievement_catalog a ON a.code=u.code
+               WHERE u.chat_id=? AND u.user_id=? ORDER BY u.unlocked_at""",
+            (chat_id, user_id),
         ).fetchall()
