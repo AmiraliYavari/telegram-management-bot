@@ -156,6 +156,16 @@ The following commands are available for group administration and member interac
 
 Role creation, assignment, revocation, permission changes, and audit inspection are restricted to verified Telegram administrators. Custom roles cannot manage roles.
 
+### Virtual Economy (v2 development branch)
+
+| Command | Description | Usage |
+|---|---|---|
+| `/wallet` | Show your balance in this group. | `/wallet` |
+| `/daily` | Claim the daily reward (100 coins, UTC day boundary). | `/daily` |
+| `/pay <amount>` | Transfer coins to the replied-to member. | Reply + `/pay 25` |
+
+Wallet balances are isolated per group. Transfers are atomic, prevent overdrafts, and are recorded in an append-only SQLite ledger. This is a virtual, non-monetary game balance.
+
 ### XP and Ranking System
 
 | Command | Description | Usage |
